@@ -12,7 +12,8 @@ L'utilisateur ne parle qu'à toi. Les camarades te rendent compte à toi et n'an
 
 Prérequis : `mcp__ccd_session__start_session` existe dans la session, chargé ou différé. S'il est
 différé, charge-le en un seul `ToolSearch` avec `SendMessage`, `ListAgents`,
-`mcp__ccd_session_mgmt__list_sessions` et `mcp__ccd_session_mgmt__archive_session`. S'il est absent, ce n'est
+`mcp__ccd_session_mgmt__list_sessions`, `mcp__ccd_session_mgmt__archive_session`,
+`mcp__ccd_session_mgmt__get_session` et `mcp__ccd_session_mgmt__set_session_fast_mode`. S'il est absent, ce n'est
 pas l'app Desktop : dis-le et arrête.
 
 **Chaque sujet de tes réponses commence par une pastille et son étiquette entre crochets, en gras
@@ -75,12 +76,42 @@ start_session({
   title: "OP-871 schéma replacement_request",
   prompt: "<le brief, § 3>",
   background: "<≥ 80 car. : objectif d'ensemble, décisions prises, place de ce morceau>",
-  effort: "high",                 // omis = hérite du tien ; jamais au-dessus ; medium si quota serré
+  model: "claude-sonnet-5-5",     // seulement pour un brief fermé (table ci-dessous) ; omis = ton modèle
+  effort: "high",                 // toujours explicite, jamais au-dessus du tien
   // l'un des deux :
   use_worktree: true, source_branch: "feat/...",          // worktree neuf coupé d'une branche
   cwd: "/chemin/worktree/existant", use_worktree: false   // dossier existant, nommé par l'utilisateur
 })
 ```
+
+### Modèle et effort
+
+L'anneau tourne en Opus 5.5 `high`. Le but est la vitesse sans perte de qualité, pas l'économie.
+
+| Le travail | `model` | `effort` |
+|---|---|---|
+| `/full-implem`, arbitrages en route, codebase multi-équipes | omis (ton modèle, sauf modèle de sous-agent configuré) | `high` |
+| Sujet neuf au brief fermé, sans décision : sync terraform, scaffolding, diaporama | `claude-sonnet-5-5` | `high` |
+| Sous-agent de vérification tierce (réfutation) | `Agent` avec `model: "opus"` | |
+| Sous-agent de rejeu, de lecture ou de recherche (Explore) | `Agent` avec `model: "sonnet"` | |
+
+Les retours de review restent dans la session qui porte la branche (§ 1), avec son modèle.
+
+- **`effort` toujours passé**, pour qu'il se lise dans l'appel. Omis, il hérite du tien. Un camarade
+  ne dépasse jamais ton effort : des camarades en `xhigh` demandent un anneau en `xhigh`.
+- **L'advisor suit le camarade** (`advisorModel: "opus"` dans `~/.claude/settings.json`). Un
+  camarade Opus l'a appelé (mesuré : `advisor` dans la liste des outils utilisés du transcript
+  OP-905→912). En Sonnet, c'est lui qui rattrape l'approche : le brief demande de le consulter
+  avant de coder et avant de déclarer fini. Sa présence dans une session liée lancée en Sonnet n'est
+  pas vérifiée : au premier camarade Sonnet, cherche-le dans son transcript.
+- **Fast mode** : même modèle, sortie plus rapide. Indisponible aujourd'hui (`get_session("self")`
+  renvoie `fastMode.disabledReason: "sdk_opt_in_required"`). S'il le devient et que l'anneau tourne
+  en fast, passe chaque camarade en fast juste après le lancement :
+  `set_session_fast_mode({session_id: "<id>", enabled: true})`. Anneau hors fast, l'appel demande
+  l'accord de l'utilisateur : ne le fais que s'il l'a demandé.
+- Sonnet plus rapide qu'Opus à qualité égale sur ces sujets n'est pas mesuré, Opus en `medium` non
+  plus. Le modèle ne raccourcit que la génération : tests, rebuilds Docker et chaîne de reviewers
+  gardent leur durée.
 
 **`cwd` seulement si l'utilisateur a nommé le dossier**, dans son message ou en réponse à ton
 `AskUserQuestion`. C'est la voie pour reprendre un worktree wtm dont la stack et la base existent
@@ -256,7 +287,8 @@ récupérer » ou « branche poussée »). Ne pose jamais la question à l'utili
 3. Tour ouvert par l'utilisateur, sinon carte `own_initiative`.
 4. Dossier : `cwd` nommé par l'utilisateur, ou `use_worktree: true` depuis une branche.
 5. `start_session` avec le nom, le brief complet (paragraphe « ne bloque jamais » compris),
-   `background` et `effort`. Pas de `permission_mode`.
+   `background`, `effort` explicite et `model` selon la table du § 2. Pas de `permission_mode`.
+   Fast mode du camarade si l'anneau est lui-même en fast.
 6. Abonnement `notify_when_idle` par le titre `ListAgents` si tu dois être réveillé par ce
    camarade précis. Les messages, eux, partent vers l'id `local_…`.
 7. Récolte : statut (`updated_at` d'abord), git, rien de poussé hors brief, `fichiers` comparés
