@@ -137,9 +137,17 @@ que le garde-fou Bash ne lit pas.
 
 ## 4. Parler à un camarade en cours de route
 
-`SendMessage({to: "<nom ListAgents>", message: "..."})`. Les sessions Desktop sont listées par
-`ListAgents`. Le résultat dit `delivered` (son tour démarre) ou `queued` (il partira après le tour
-en cours). Un message en file ne se perd pas, contrairement au prompt Herdr resté au `❯`.
+`SendMessage({to: "<adresse>", message: "..."})`. Un camarade a deux adresses, et elles ne
+passent pas par le même canal (mesuré) :
+
+- **son id `local_…`**, celui de la note « Linked sessions now » : messagerie Desktop.
+  Le résultat dit `delivered` (son tour démarre) ou `queued` (il partira après le tour en cours).
+  `notify_when_idle` y est **refusé**.
+- **son titre**, tel que `ListAgents` l'affiche (pas son `name` : `frodon` n'y figure pas) :
+  canal inter-sessions local. C'est la seule adresse qui accepte `notify_when_idle`.
+
+Pour un message, prends l'id. Un message en file ne se perd pas, contrairement au prompt Herdr
+resté au `❯`.
 
 Mets la première ligne au clair : c'est tout ce que l'utilisateur voit en aperçu. Une question
 qui peut attendre commence par `[QUESTION EN FILE, ne coupe pas ton sujet en cours]`.
@@ -156,10 +164,12 @@ leur tour et que tu es inactif. Ce qu'il faut savoir :
 
 - **Le réveil est groupé.** Avec trois camarades, le premier qui finit attend les deux autres.
   Pour être réveillé par un camarade précis, abonne-toi :
-  `SendMessage({to: "<nom ListAgents>", notify_when_idle: true})`, sans message. Les sessions
-  Desktop sont dans `ListAgents` (mesuré). Que l'avis arrive bien pour elles n'est **pas encore
-  vérifié** : relève-le la première fois. S'il ne vient pas, le réveil groupé et
-  `list_sessions` au tour suivant de l'utilisateur restent.
+  `SendMessage({to: "<titre ListAgents>", notify_when_idle: true})`, sans message (§ 4 : l'id
+  est refusé). L'avis arrive (mesuré), **mais il peut suivre le réveil groupé** : sur un test à un
+  camarade, il est arrivé après, quand la question était déjà traitée. Il est à usage unique : à
+  reprendre après chaque tour. Son utilité avec plusieurs camarades n'est **pas encore
+  vérifiée**. Sans lui, le réveil groupé et `list_sessions` au tour suivant de l'utilisateur
+  restent.
 - Après plusieurs réveils d'affilée sans message de l'utilisateur, les notes attendent ton tour
   suivant.
 - La note de réveil cite les 400 premiers caractères de son rapport. **C'est un extrait, pas une
@@ -207,7 +217,12 @@ l'utilisateur le dit, en nommant chaque branche par `refs/heads/…`.
 `archive_session` arrête la session et **nettoie son worktree par défaut**. L'archivage est
 réversible, la perte d'un travail non commité dans le worktree nettoyé ne l'est pas. Une
 session lancée avec `cwd` et `use_worktree: false` garde son dossier (mesuré : le dossier et sa
-branche étaient intacts après l'archivage).
+branche étaient intacts après l'archivage). Une session lancée en `use_worktree: false` sans
+`cwd`, qui partage ton dossier, le laisse aussi en place (mesuré).
+
+En mode auto, le premier `archive_session` est refusé sans verdict : un hook ajoute le paramètre
+`session` après la revue. Relance l'appel une fois avec exactement l'entrée que cite l'erreur.
+Si c'est encore refusé, n'insiste pas et dis-le à l'utilisateur.
 
 | Le camarade | Ce que tu fais |
 |---|---|
@@ -242,7 +257,8 @@ récupérer » ou « branche poussée »). Ne pose jamais la question à l'utili
 4. Dossier : `cwd` nommé par l'utilisateur, ou `use_worktree: true` depuis une branche.
 5. `start_session` avec le nom, le brief complet (paragraphe « ne bloque jamais » compris),
    `background` et `effort`. Pas de `permission_mode`.
-6. Abonnement `notify_when_idle` si tu dois être réveillé par ce camarade précis.
+6. Abonnement `notify_when_idle` par le titre `ListAgents` si tu dois être réveillé par ce
+   camarade précis. Les messages, eux, partent vers l'id `local_…`.
 7. Récolte : statut (`updated_at` d'abord), git, rien de poussé hors brief, `fichiers` comparés
    à ceux des autres camarades.
 8. Archivage sans demander, dès la récolte faite et le travail en sécurité.
