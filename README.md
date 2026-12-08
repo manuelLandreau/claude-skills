@@ -7,25 +7,29 @@ Des skills [Claude Code](https://claude.com/claude-code) que j'utilise au quotid
 
 ### [`full-implem`](skills/full-implem/SKILL.md)
 
-Mène un sujet jusqu'à la pull request en un seul prompt. Le sujet peut être une clé de ticket,
-une PR à reprendre, une branche ou une simple description. La skill enchaîne plan,
-implémentation et review.
+Mène un sujet jusqu'à la pull request draft en un seul prompt, sans validation en route. Le
+sujet peut être une clé de ticket, une PR à reprendre ou améliorer, une branche ou une simple
+description, y compris quand le ticket n'existe pas encore.
 
 Elle vise les deux dérives habituelles de cette chaîne : des reviews dont le nombre de findings
 suit le niveau d'effort demandé plutôt que le code, et un scope qui déborde du ticket.
 
-- **Plan gelé** : le plan approuvé est écrit sur disque et fait foi jusqu'à la fin. Ce qui n'y
-  figure pas est hors scope.
-- **Tranches contrôlées** : chaque tranche compare les fichiers qu'elle a touchés à ceux que le
-  plan lui attribue, puis passe une `/code-review medium` sur son seul diff.
-- **Deux relectures** : `/simplify` applique les corrections de qualité, puis une
-  `/code-review high` sur la branche rapporte les problèmes de correctness. Les passes sur le
-  diff des fix redescendent en `medium` pour que la boucle converge, et elle s'arrête au plus
-  tard à la troisième passe.
-- **Findings rejugés** : à chaque passe, un agent tiers rejuge les findings avant tout correctif
+- **Analyse d'abord** : ticket complet et MR qui le citent, reproduction du bug sur la base,
+  flux réel et tous les appelants, histoire des lignes touchées. Un ticket absent ou trop mince
+  est rédigé avec ses critères d'acceptance.
+- **Plan contre-expertisé puis gelé** : un agent tiers essaie de réfuter le plan, qui est
+  ensuite écrit sur disque et fait foi jusqu'à la fin. Personne ne l'approuve. Ce qui n'y figure
+  pas est hors scope.
+- **Tranches contrôlées** : test rouge d'abord, contrôle des fichiers touchés contre le plan,
+  `bug-hunter` sur le diff de la tranche.
+- **Relectures** : `/simplify` et une passe sur les commentaires, puis en parallèle
+  `/code-review high`, une revue sécurité, `bug-hunter`, `history-analyzer` et les agents de
+  review du projet. Les passes sur le diff des fix redescendent en `medium`, trois au plus.
+- **Tout est rejugé par un tiers** : chaque finding, puis la production entière avant livraison
   (rule [`verification-tierce`](rules/verification-tierce.md)).
-- **Livraison** : garde-fous CI (`ci-parity`), preuve runtime (`runtime-proof`), fixup fondus par
-  autosquash, commits atomiques, PR en draft.
+- **Livraison** : garde-fous CI sur l'arbre final (`ci-parity`), preuve runtime en conditions
+  réelles (`runtime-proof`), fixup fondus, PR draft, pipeline de la forge suivi jusqu'au vert.
+  Rien n'est écrit dans Jira sans demande de l'utilisateur.
 
 Une branche propre qui ressort zéro finding est un run réussi.
 
