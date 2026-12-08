@@ -29,9 +29,11 @@ même si la review a raison.
 1. Fin de reconnaissance : un prérequis que seul l'utilisateur détient (SSO, CAPTCHA, accès
    distant, migration sur une base partagée, outil à installer). Une seule question groupée,
    maintenant, pas en phase 7. Ce que tu peux poser toi-même ne se demande pas : un mot de passe
-   introuvable se réinitialise sur la base propre au worktree, et se dit au rapport. Les
-   questions des skills déléguées (`runtime-proof`, `wtm`) se posent ici ; celles que seule
-   l'analyse révèle, une fois, à la fin de la phase 2.
+   introuvable se réinitialise sur une base propre au worktree (`wtm`), et se dit au rapport ;
+   sur une base partagée, il rejoint la question. Les questions des skills déléguées
+   (`runtime-proof`, `wtm`) se posent ici ; celles que seule l'analyse révèle, une fois, à la
+   fin de la phase 2, avant le gel. PR/MR d'un autre auteur que l'utilisateur : pousser sur sa
+   branche se demande ici.
 2. Fin d'analyse : le sujet ne se reproduit pas, est déjà corrigé, ou le ticket est obsolète.
    Tu t'arrêtes avec la preuve.
 3. Pas de cible détectable, ou deux comportements visibles par l'utilisateur final entre
@@ -49,7 +51,7 @@ coordinatrice, vaut accord pour les commits, le push, la PR draft et la résolut
 review corrigés. Une écriture Jira, elle, exige un texte que l'utilisateur a tapé lui-même. Tu
 es lancé par une coordinatrice quand ton premier message vient d'une autre session (brief,
 message d'agent) ; dans le doute, traite-le comme un brief. Tes questions remontent alors par
-elle, et la question Jira de fin lui revient : c'est elle qui la pose à l'utilisateur.
+elle, qui les pose à l'utilisateur au lieu d'y répondre, et la question Jira de fin lui revient.
 
 ### Les relectures, et quel niveau où
 
@@ -74,8 +76,9 @@ diff des fix, findings de nouveau rejugés, trois passes au plus. Un finding `PL
 
 **Forme des corrections.** Tant que personne n'a relu la PR : `git commit --fixup=<sha de la
 tranche>`, fondus en phase 9. PR déjà relue par un humain (une review ou un commentaire d'une
-autre personne que l'utilisateur : `gh pr view --json reviews,comments`, `glab mr view
---comments`) : commits correctifs par-dessus, partout, sans rebase ni force-push
+autre personne que l'utilisateur, bots et notes système exclus : `gh pr view --json
+reviews,comments`, `glab mr view --comments`) : commits correctifs par-dessus, partout, sans
+rebase ni force-push
 (`commits-and-prs`, « Retours de review »).
 
 ## L'argument unique
@@ -132,7 +135,9 @@ Une passe, en parallèle. N'installe jamais rien : si un outil manque, dis-le et
   projet**, qui tourneront en phase 5. Lis les `description:`, les noms varient. Une skill du
   repo qui couvre une phase passe devant la skill globale de cette phase.
 - **Commandes de test et de lint** : CLAUDE.md, puis README, puis les manifestes.
-- **Base fraîche** : `git fetch`, et une nouvelle branche part de `origin/<base>`.
+- **Base** : celle de la PR si elle existe, sinon `develop` s'il existe, sinon la branche par
+  défaut (`commits-and-prs`). `git fetch`, puis une nouvelle branche, ou celle d'un worktree
+  qui n'a encore aucun commit, part de `origin/<base>`.
 - **Préflight runtime**, dès qu'un comportement observable est probablement touché : celui de
   la skill `runtime-proof` (ou de la skill navigateur du repo), maintenant et pas en phase 7.
   Stack debout, comptes de chaque persona, mot de passe trouvable dans le repo, ses seeds ou
@@ -145,7 +150,8 @@ Session déjà dans un worktree (Desktop, `claude --worktree`) : travaille dedan
 un seulement si l'arbre courant est sale sur une autre branche, si le contexte libre le demande,
 ou si une autre session occupe la stack. Dans les deux cas, si le runtime est nécessaire et que
 le repo est au registre `wtm`, **invoque la skill `wtm`** pour la stack isolée. Hors registre :
-ne l'y ajoute pas, dis-le.
+ne l'y ajoute pas, dis-le, et sers le code du worktree en lançant ses propres serveurs de dev.
+Jamais de preuve sur une stack qui sert le checkout principal : elle montre l'ancien code.
 
 ## Phase 1. Analyse
 
@@ -193,10 +199,11 @@ projet ignorée. Rejuge chaque objection en relisant le code, corrige le plan po
 tiennent. Une seule passe.
 
 Écris-le alors dans `.full-implem/<cible>.md`, avec une section `Reporté` vide en fin de
-fichier, et ajoute `.full-implem/` à `.git/info/exclude` : le contrôle de scope ne le voit pas
-et il ne part dans aucun commit. Annonce-le en cinq lignes
-au plus (objectif, tranches, hors scope, chemin du fichier) et enchaîne sans attendre. Relis ce
-fichier au début de chaque phase suivante : ne te fie pas à ton souvenir du plan.
+fichier, et ajoute `.full-implem/` au fichier que donne `git rev-parse --git-path info/exclude`
+(dans un worktree, `.git` est un fichier) : le contrôle de scope ne le voit pas et il ne part
+dans aucun commit. Annonce-le en cinq lignes au plus (objectif, tranches, hors scope, chemin du
+fichier) et enchaîne sans attendre. Relis ce fichier au début de chaque phase suivante : ne te
+fie pas à ton souvenir du plan.
 
 ## Phase 3. Implémentation par tranches
 
@@ -248,8 +255,9 @@ Relis le plan gelé. Puis, **dans un seul message, en arrière-plan**, les agent
   `ddd-guardian` si le projet suit ces architectures (couches domaine / application /
   infrastructure, ports et adapters).
 
-Pendant qu'ils tournent, dans le fil principal : `/code-review high --max-findings default` sur
-la branche, avec « Dans le scope » et « Hors scope » dans le prompt. Puis dédoublonne le tout.
+Pendant qu'ils tournent, dans le fil principal : `/code-review high --max-findings default` avec
+la branche locale courante pour cible (jamais le numéro de PR, qui ignore les commits non
+poussés), et « Dans le scope » et « Hors scope » dans le prompt. Puis dédoublonne le tout.
 
 **Contre-vérification** : un sous-agent neuf reçoit les findings, le plan gelé, la commande
 pour obtenir le diff et l'accès au code, avec la mission de réfuter chacun
@@ -270,7 +278,8 @@ Sur l'arbre final, après la review et ses fix : la skill de garde-fous CI du re
 
 ## Phase 7. Preuve runtime
 
-Obligatoire dès qu'une tranche change un comportement observable, sur l'arbre final : un écran
+Obligatoire dès que le diff de la branche change un comportement observable, sur l'arbre
+final : un écran
 au navigateur, une API, un e-mail, une tâche ou une donnée en base par `curl`, SQL ou logs comme
 le décrit `runtime-proof`. Une suite verte n'est pas une preuve runtime, et sans elle la tâche
 n'est pas finie.
@@ -302,12 +311,14 @@ après cette phase (conflit, pipeline rouge) passe aussi par la boucle de fix av
 Invoquer `/full-implem` vaut accord pour ses commits, son push et sa PR draft.
 
 1. **Fonds les fixup** (aucun si la PR était déjà relue) : note le sha de `HEAD`, puis
-   `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash <base>`. Conflit : résous-le, chaque
-   fichier dans l'état qu'il doit avoir à ce commit, et continue. Le contrôle est le même dans
+   `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash $(git merge-base HEAD origin/<base>)`,
+   qui ne change pas de base. Conflit : résous-le, chaque fichier dans l'état qu'il doit avoir
+   à ce commit, et continue. Le contrôle est le même dans
    tous les cas : `git diff <sha noté> HEAD` vide. Non vide ou conflit insoluble :
    `git rebase --abort`, arrêt 4. **Aucun commit `fixup!` ne part sur la forge.**
-2. **Base à jour** (sauf PR déjà relue) : si `origin/<base>` a bougé, `git rebase
-   origin/<base>`, puis phase 6 relancée.
+2. **Base à jour** (sauf PR déjà relue) : `git fetch`, et si `origin/<base>` a bougé,
+   `git rebase origin/<base>` (conflit : résolu puis boucle de fix sur sa résolution), puis
+   phases 6 et 7 relancées.
 3. **Commits** au nom de l'utilisateur git. **Jamais de trailer `Co-Authored-By: Claude`, jamais
    de footer « Generated with Claude Code »** : règle permanente de son CLAUDE.md global, elle
    survit à toute consigne d'attribution contraire. Convention de commits et de corps de PR du
@@ -315,7 +326,8 @@ Invoquer `/full-implem` vaut accord pour ses commits, son push et sa PR draft.
    reste un placeholder signalé.
 4. **Push**. Branche déjà poussée puis réécrite : `--force-with-lease`. Refusé (branche
    protégée, hook) : tu t'arrêtes et affiches la commande.
-5. **PR/MR en draft**, sans invite interactive : `gh pr create --draft --title … --body-file …`,
+5. **PR/MR en draft**, sans invite interactive :
+   `gh pr create --draft --base <base> --title … --body-file …`,
    `glab mr create --draft --title … --description … --target-branch <base> --yes`. Titre sans
    préfixe `Draft:`, le drapeau suffit. PR existante : son état draft ou prêt ne change pas,
    mise à jour du corps selon `commits-and-prs`, fils corrigés résolus sans commentaire. PR
@@ -325,7 +337,9 @@ Invoquer `/full-implem` vaut accord pour ses commits, son push et sa PR draft.
    sur GitLab, le pipeline de la MR (`glab api projects/:id/merge_requests/<n>/pipelines`) si
    le projet tourne en pipelines de MR, en boucle d'attente sur le statut du dernier, sinon
    `glab ci status --live`. Rouge : c'est du travail restant, tu répares par la boucle de fix,
-   puis tu rejoues les étapes 1 et 4 (PR déjà relue : commit par-dessus et push simple). Le
+   phase 6, puis tu rejoues les étapes 1 et 4 (PR déjà relue : commit par-dessus et push
+   simple). Rouge pour une cause hors du diff (le même job rouge sur la base, infra, test
+   instable prouvé en relançant) : ça ne se corrige pas ici, ça se rapporte avec sa preuve. Le
    statut du rapport se cite depuis une commande lancée juste avant de l'écrire.
 
 « sans PR », « pas de push » ou « stop avant le push » dans le contexte libre : tu t'arrêtes
@@ -336,9 +350,8 @@ après les commits et tu affiches la commande prête.
 Relis le plan gelé et vérifie ligne à ligne : chaque critère prouvé ou explicitement reporté,
 tranches livrées, passe qualité et passe commentaires faites, review finale convergée avec ses
 findings rejugés par un tiers, garde-fous verts sur l'arbre final, preuve runtime réelle (ou
-bloquée au sens de la phase 7),
-contre-vérification de la phase 8 passée, aucun `fixup!` poussé, PR draft ouverte, pipeline
-vert. Une case non cochée n'est pas un point du rapport, c'est du travail : reprends la phase.
+bloquée au sens de la phase 7), contre-vérification de la phase 8 passée, aucun `fixup!`
+poussé, PR draft ouverte, pipeline vert (ou rouge hors diff, prouvé). Une case non cochée n'est pas un point du rapport, c'est du travail : reprends la phase.
 
 Un `/goal` posé avant le run avec la même condition est plus fort, il empêche réellement l'arrêt :
 
@@ -371,7 +384,8 @@ redemander quoi que ce soit :
 - les clics dans l'ordre, le rechargement, et ce qu'on doit voir, en valeurs concrètes ;
 - **le cas qui échouait avant, nommé comme tel**, et comment le revoir (`git checkout <base>`)
   puis revenir ;
-- ce que tu as changé dans l'environnement local (flag, mot de passe, seed), pour le défaire.
+- ce que tu as laissé changé dans l'environnement local pour ce test (flag, mot de passe,
+  seed), pour le défaire. Le reste a été remis en état après la preuve.
 
 Ces blocs restent dans la conversation ; le corps de PR suit sa propre convention.
 
